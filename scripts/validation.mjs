@@ -10,7 +10,7 @@ const sourcePatterns = [
   /^src\/(?:[^/]+\.(?:js|mjs|ps1|cs|json)|live2d\/[^/]+\.js)$/,
   /^locale\/[^/]+\.json$/,
   /^desktop\/(?:[^/]+\.(?:cs|csproj|manifest|js)|packages\.lock\.json|profiles\/[^/]+\.json|web\/[^/]+\.(?:html|css))$/,
-  /^scripts\/(?:[^/]+\.mjs|sdk-files\.json)$/,
+  /^scripts\/(?:[^/]+\.(?:mjs|ps1|json))$/,
 ]
 export const shaderFiles = [
   'fragshadersrcalphablend.frag', 'fragshadersrccolorblend.frag', 'fragshadersrccopy.frag',

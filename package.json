@@ -35,7 +35,8 @@
     "desktop/web/*.html",
     "desktop/web/*.css",
     "scripts/*.mjs",
-    "scripts/sdk-files.json",
+    "scripts/*.ps1",
+    "scripts/*.json",
     "runtime/desktop-0.3.13-performance/*.exe",
     "runtime/desktop-0.3.13-performance/*.dll",
     "runtime/desktop-0.3.13-performance/*.json",
@@ -70,7 +71,8 @@
     "test:native-keyboard": "node scripts/native-keyboard-regression.mjs",
     "test:renderer": "node scripts/renderer-regression.mjs",
     "test:renderer-native": "node scripts/renderer-native-regression.mjs",
-    "test:performance": "node scripts/performance-regression.mjs"
+    "test:performance": "node scripts/performance-regression.mjs",
+    "install:runtime": "powershell -ExecutionPolicy Bypass -File .\\scripts\\install.ps1"
   },
   "devDependencies": {
     "esbuild": "0.25.12"

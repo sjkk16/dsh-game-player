@@ -63,6 +63,20 @@
 
 更新插件版本后，请完全退出 Harness（包括托盘后台进程）再重新启动，确保宿主与已运行的桌面进程都加载最终资源。
 
+## 从 GitHub 源码安装
+
+GitHub 仓库保存源码，不提交 `runtime/`、`node_modules/` 或角色模型。直接把刚克隆的源码目录加载到 DSH 会因为缺少桌面运行时和生产依赖而启动失败。先在 Windows 上运行安装脚本：
+
+```powershell
+git clone https://github.com/sjkk16/dsh-game-player.git
+cd dsh-game-player
+powershell -ExecutionPolicy Bypass -File .\scripts\install.ps1
+```
+
+脚本会安装生产依赖，下载当前版本对应的 Release 运行时，校验 SHA-256，并把运行时放回当前仓库的 `runtime/desktop-<版本>-performance/` 目录。安装完成后，在 DSH 中选择这个已经安装过的仓库目录，并完全重启 DSH（包括托盘后台进程）。重复运行脚本是安全的；需要强制重新下载运行时可使用 `-ForceRuntime`。
+
+安装脚本只支持 Windows。若只需要直接使用完整分发包，也可以继续使用下面的 Release 安装方式。
+
 ## 从源码构建
 
 ```powershell
