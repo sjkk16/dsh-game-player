@@ -42,7 +42,7 @@ $Archive = [string]$Release.archive
 $Sha256 = ([string]$Release.sha256).ToLowerInvariant()
 if ($Sha256 -notmatch '^[a-f0-9]{64}$') { Fail 'runtime-release.json contains an invalid SHA-256.' }
 if ($Tag -notmatch '^v[0-9]+\.[0-9]+\.[0-9]+$') { Fail 'runtime-release.json contains an invalid release tag.' }
-if ($Archive -notmatch '^dsh-game-player-[0-9]+\.[0-9]+\.[0-9]+\.zip$') { Fail 'runtime-release.json contains an invalid archive name.' }
+if ($Archive -ne "dsh-game-player-$Version-runtime.zip") { Fail 'runtime-release.json contains an invalid archive name.' }
 
 $RuntimeRoot = Join-Path $ProjectRoot 'runtime'
 $RuntimeDirectory = Join-Path $ProjectRoot ($ExpectedRuntime -replace '/', '\')

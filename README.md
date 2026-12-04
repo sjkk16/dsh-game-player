@@ -4,7 +4,7 @@
 
 > **这不是独立游戏程序，也不是通用的自主游戏代理。** 插件依赖 DeepSeek Harness 提供工具注册、附件、审批和客户端 UI 服务。直接运行 `node index.js` 不会启动可用的宿主。项目不包含角色模型、贴图、动作或音频。
 
-当前版本 **0.3.13**：截图独立通道、轻量状态刷新与设置页精简（真实游戏及桌面 GPU 帧时间仍需实机验收）。分发包与校验文件见 [Releases](https://github.com/sjkk16/dsh-game-player/releases/latest)，完整变更记录见 [CHANGELOG.md](CHANGELOG.md)。
+当前版本 **0.3.14**：桌宠动作库、截图书签与聊天人格联动（真实游戏及桌面 GPU 帧时间仍需实机验收）。分发包与校验文件见 [Releases](https://github.com/sjkk16/dsh-game-player/releases/latest)，完整变更记录见 [CHANGELOG.md](CHANGELOG.md)。
 
 ## 功能
 
@@ -22,7 +22,7 @@
 
 **桌面显示**：键鼠面板、Live2D 模型库（ZIP 导入、删除、动作与显示设置）、控制自适应模式、聊天人格档案（默认关闭）。
 
-### 工作区新增功能（尚未发布）
+### 0.3.14 新增功能
 
 - **桌宠管理 → 动作**：按动作名或组名搜索，点动作名预览，点星标收藏。每个模型独立保存收藏。读取目录不会预加载所有动作；首次播放时才校验，失败原因显示在对应条目。预览最长 10 秒，停止或真实输入会中断；每次最多读取 512 项，超过上限报错，不静默截断。
 - **截图书签**：先在会话中明确绑定游戏窗口。说“打开截图书签框选器”可调用 `game_bookmark({action:"pick"})`；游戏窗口需在前台，在客户区内拖框并命名，Esc 取消。也可让 AI 直接用客户区像素创建书签。之后说“看一下小地图”，即可调用 `game_screen({bookmark:"小地图"})`。书签不能与手写区域或显示器目标混用；截取的是可见区域，不是后台窗口内容。
@@ -36,7 +36,7 @@
 
 用 `list` 取得版本后，`update`、`rename`、`delete` 均须提供该条目的 `expectedRevision`；改名使用 `newName`。同名创建不会覆盖。重启后须重新绑定同一游戏；窗口同宽高比缩放时书签随之缩放，宽高比变化须重新框选。窗口失焦、最小化、身份无法取得或未绑定时，书签截图失败，不回退到全屏。
 
-**升级本工作区**：本次改动需要宿主源码与同次构建的桌面运行时配套。工作区已构建；正常使用需系统安装 x64 .NET 10 Desktop Runtime 与 WebView2，再完全退出并重启 Harness（含托盘）。从源码重建请用锁定的 Cubism SDK 运行 `npm run build:live2d -- --sdk "SDK目录"`。旧版公开 Release 不包含这些改动；不要用旧发布包或 `install.ps1 -ForceRuntime` 覆盖本地构建。无需重新导入原模型或人格卡，联动默认关闭。
+**从旧版升级**：在市场安装 0.3.14，或使用同版本的完整分发包。正常使用需系统安装 x64 .NET 10 Desktop Runtime 与 WebView2；升级后完全退出并重启 Harness（含托盘）。无需重新导入原模型或人格卡，联动默认关闭。源码安装器单独下载并校验配套的 `-runtime.zip`。
 
 **English**: In the model library, search a motion by name/group, click to preview, or star it. Bind a saved persona to a pet and enable **Follow pet** to override the manual selection only after a successful switch. For a bound game, use `game_bookmark` to pick or manage a named region and `game_screen({bookmark:"Map"})` to capture it. Bookmarks persist, window bindings do not. Neither feature grants input permission.
 
@@ -66,7 +66,7 @@
 2. 校验哈希一致后再解压：
 
    ```powershell
-   Get-FileHash -Algorithm SHA256 dsh-game-player-0.3.13.zip
+   Get-FileHash -Algorithm SHA256 dsh-game-player-0.3.14.zip
    ```
 
 3. 在解压出的 `dsh-game-player` 目录安装生产依赖：
@@ -186,7 +186,7 @@ owner 管理接口 `gamePlayerOverlay.getState()` 的返回值包含可选 `inpu
 
 ## 版本历史
 
-当前版本 **0.3.13**：截图独立通道、轻量状态刷新与设置页精简。逐版本变更记录见 [CHANGELOG.md](CHANGELOG.md)。
+当前版本 **0.3.14**：桌宠动作库、截图书签与聊天人格联动。逐版本变更记录见 [CHANGELOG.md](CHANGELOG.md)。
 
 ## 许可证
 

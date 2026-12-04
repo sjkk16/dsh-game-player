@@ -1,7 +1,7 @@
 {
-  "version": "0.3.13",
-  "tag": "v0.3.13",
-  "archive": "dsh-game-player-0.3.13.zip",
-  "sha256": "53fec6f4e01e193d35acffc6a05d800b094d0cd33f08aa8dcdc0dda9436e1db0",
-  "runtimeDirectory": "runtime/desktop-0.3.13-performance"
+  "version": "0.3.14",
+  "tag": "v0.3.14",
+  "archive": "dsh-game-player-0.3.14-runtime.zip",
+  "sha256": "9bb9d7ff3f06419ba6c30601737406c123fd7328856d568bfea84468677872c0",
+  "runtimeDirectory": "runtime/desktop-0.3.14-performance"
 }
