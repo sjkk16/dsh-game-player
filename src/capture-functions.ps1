@@ -31,6 +31,7 @@ function Capture-Frame($request) {
     if ($monitor -eq 'window') {
         $target = [GamePlayerWindow]::Get([string]$request.windowId)
         [GamePlayerWindow]::Ready($target)
+        if ($null -ne $request.bookmarkClient -and ($request.bookmarkClient.width -ne $target.client.width -or $request.bookmarkClient.height -ne $target.client.height)) { throw 'Bookmark client size changed; retry capture.' }
         $bounds = @{x=$target.client.x; y=$target.client.y; w=$target.client.width; h=$target.client.height}
     } else { $bounds = Get-MonitorBounds $monitor }
     if ($Recording -and $null -ne $request.mockBounds) {

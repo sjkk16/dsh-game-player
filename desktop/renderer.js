@@ -100,7 +100,8 @@ function handChanged(scene) {
   if(key!==handStatus){handStatus=key;notify({kind:'adapter-status',token:scene.manifest.token,handCache:cache})}
   if(scheduler.visible&&!['unknown','locked'].includes(effective().status))scheduler.touch()
 }
-function stopMotion(reason){active?.stopMotion(reason);motionComplete()}
+let preparingMotion=null
+function stopMotion(reason){preparingMotion?.abort();active?.stopMotion(reason);motionComplete()}
 function report(error, token = active?.manifest.token) {
   if (disposed) return
   if(token===active?.manifest.token||token===null){active?.cursorGaze.suspend();scheduler.setVisible(false)}
@@ -219,14 +220,16 @@ host.addEventListener('message',event=>{
   }
   else if(message.kind==='get-adapter')notify({kind:'adapter-catalog',id:message.id,token:active?.manifest.token,signature:active?.manifest.signature,adapter:active?.adapterReport()})
   else if(message.kind==='get-motions')notify({kind:'motion-catalog',id:message.id,token:active?.manifest.token,signature:active?.manifest.signature,motions:active?.catalog??[]})
-  else if(message.kind==='play-motion'){
+  else if(message.kind==='play-motion'){void (async()=>{
+    const scene=active,controller=new AbortController();if(preparingMotion){notify({kind:'motion-started',id:message.id,token:message.token,ok:false,error:'Motion busy'});return}preparingMotion=controller;
     try{
       if(!active||message.token!==active.manifest.token)throw Error('Motion model generation changed')
       const current=effective();if(current.mode!=='simulation'||current.keys?.length||current.buttons?.length||['unknown','locked','releasing','syncing'].includes(current.status))throw Error('Real input is held or its state is unsafe')
+      await scene.prepareMotion(message.motionId,controller.signal);controller.signal.throwIfAborted();if(scene!==active||disposed||lost)throw Error('Model changed');
       const durationMs=active.startMotion(message.motionId,message.ticket);scheduler.setAnimating(true)
       notify({kind:'motion-started',id:message.id,token:active.manifest.token,ticket:message.ticket,durationMs,ok:true})
-    }catch(error){notify({kind:'motion-started',id:message.id,token:active?.manifest.token,ticket:message.ticket,ok:false,error:String(error.message)})}
-  }
+    }catch(error){notify({kind:'motion-started',id:message.id,token:active?.manifest.token,ticket:message.ticket,ok:false,error:String(error.message)})}finally{if(preparingMotion===controller)preparingMotion=null}
+  })()}
   else if(message.kind==='stop-motion'){stopMotion(message.reason??'stopped');notify({kind:'motion-stopped',id:message.id,token:active?.manifest.token,ok:true})}
   else if(message.kind==='qa-run'&&active?.manifest.qa){void runPrivateFrames(message).catch(error=>notify({kind:'qa-run-ended',id:message.id,ok:false,error:String(error.message)}))}
   else if(message.kind==='qa-layout'&&active?.manifest.qa){document.body.style.width='';document.body.style.height='';viewportDirty=true;scheduler.touch()}

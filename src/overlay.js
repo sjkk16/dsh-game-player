@@ -174,7 +174,7 @@ export class OverlayController {
   }
   read(chunk,child=this.child) {
     this.buffer+=chunk
-    if(this.buffer.length>65536){this.failed(new Error('Oversized overlay message.'));return}
+    if(this.buffer.length>2*1024*1024){this.failed(new Error('Oversized overlay message.'));return}
     for(;;){const at=this.buffer.indexOf('\n');if(at<0)return;const line=this.buffer.slice(0,at);this.buffer=this.buffer.slice(at+1)
       try {
         const message=JSON.parse(line)

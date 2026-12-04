@@ -8,9 +8,9 @@ export class OverlayMotions {
   source(){const p=this.manager.store.value;return this.manager.models?.source()??JSON.stringify([p.modelPath??this.overlay.defaultModel,p.profilePath??null])}
   invalidate(){this.cache=null;this.seenToken=this.overlay.runtime.modelToken??null}
   accept(reply){
-    if(typeof reply.signature!=='string'||typeof reply.modelToken!=='string'||!Array.isArray(reply.motions)||reply.motions.length>64)throw preferenceError('unsupported','This renderer does not provide a validated motion catalog.')
-    const source=this.source(),items=reply.motions.map(x=>({id:x.id,name:x.name,enabled:x.enabled===true,error:x.error??null,durationMs:x.durationMs,originalDurationMs:x.originalDurationMs}))
-    if(items.some(x=>typeof x.id!=='string'||!/^motion-[0-9]{1,2}$/.test(x.id)||typeof x.name!=='string'||x.name.length>128||x.enabled&&(!Number.isFinite(x.durationMs)||x.durationMs<=0||x.durationMs>10000)))throw preferenceError('unsupported','Invalid motion catalog reply.')
+    if(typeof reply.signature!=='string'||typeof reply.modelToken!=='string'||!Array.isArray(reply.motions)||reply.motions.length>512)throw preferenceError('unsupported','This renderer does not provide a validated motion catalog.')
+    const source=this.source(),items=reply.motions.map(x=>({id:x.id,name:x.name,key:x.key,group:x.group,pending:x.pending===true,enabled:x.enabled===true,error:x.error??null,durationMs:x.durationMs,originalDurationMs:x.originalDurationMs}))
+    if(items.some(x=>typeof x.id!=='string'||!/^motion-[0-9]{1,3}$/.test(x.id)||typeof x.name!=='string'||x.name.length>128||x.enabled&&!x.pending&&(!Number.isFinite(x.durationMs)||x.durationMs<=0||x.durationMs>10000)))throw preferenceError('unsupported','Invalid motion catalog reply.')
     if(!this.cache||this.cache.source!==source||this.cache.signature!==reply.signature||JSON.stringify(this.cache.items)!==JSON.stringify(items))this.cache={generation:randomUUID(),source,signature:reply.signature,items}
     this.seenToken=reply.modelToken;this.loadedSource=source;return this.cache
   }
@@ -62,11 +62,13 @@ export class OverlayMotions {
       o.stopped=false;const reply=await this.ready(combined)
       if(this.source()!==expected.source){this.invalidate();throw preferenceError('stale_motion_catalog','The model selection changed during hidden validation.')}
       const actual=this.accept(reply)
-      if(reply.signature!==expected.signature||JSON.stringify(actual.items)!==JSON.stringify(expected.items))throw preferenceError('stale_motion_catalog','Model resources changed during hidden validation. Read the motion catalog again.')
+      if(reply.signature!==expected.signature||actual.items.map(x=>x.key??x.id).join()!==expected.items.map(x=>x.key??x.id).join())throw preferenceError('stale_motion_catalog','Model resources changed during hidden validation. Read the motion catalog again.')
       combined.throwIfAborted();m.requireEnabled();if(o.captureCount>0)throw preferenceError('busy','The display is temporarily hidden for capture.');if(!m.canPreview())throw preferenceError('unsafe_preview','Real input began while the model was loading.')
       a.token=reply.modelToken;o.state=o.previewState;o.previewState.reset('simulation');o.activated=true;o.changed()
       await o.command({kind:'view',view:'model'},{signal:combined});await o.command({kind:'control',action:'show'},{signal:combined});release()
-      const started=await o.command({kind:'play-motion',token:a.token,motionId:a.id,ticket},{signal:combined})
+      let started
+      try{started=await o.command({kind:'play-motion',token:a.token,motionId:a.id,ticket},{signal:combined})}
+      finally{if(!combined.aborted&&o.ready&&this.source()===expected.source){const catalog=await o.command({kind:'get-motions'},{signal:combined}).catch(()=>null);if(catalog?.modelToken===a.token)this.accept(catalog)}}
       combined.throwIfAborted();a.phase='playing';a.startedAt=Date.now();a.durationMs=Math.min(10000,started.durationMs??item.durationMs)
       const timeout=new Promise((_,reject)=>{timer=setTimeout(()=>reject(preferenceError('motion_timeout','The motion did not finish within its bounded preview budget.')),a.durationMs+1200)})
       const result=await Promise.race([ended,aborted,timeout]);if(result.reason!=='finished'&&result.reason!=='stopped')throw canceled()

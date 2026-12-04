@@ -88,7 +88,7 @@ await run('live prompt switches next request without re-registering tools or des
   try {
     const section = h.sections.get('game-player-persona'), game = h.sections.get('game-player')
     assert.equal(section.order, 90); assert.equal(section.interpolate, false); assert.notEqual(section.complete, true); assert.equal(game.order, 40); assert.ok(section.order > game.order)
-    assert.equal(h.tools.length, 4); assert.equal(section.text(), '')
+    assert.equal(h.tools.length, 5); assert.equal(section.text(), '')
     const update = h.handlers.get('loader/volatile-update')
     h.set(state([card(), card(idB, '月亮', '冷静理性。')], idA, true)); update([['persona', 'activeId']])
     const previousRequest = section.text()
@@ -98,7 +98,7 @@ await run('live prompt switches next request without re-registering tools or des
     h.set(state([card()], idA, false)); update([['persona', 'enabled']]); assert.equal(section.text(), '')
     h.set(state([], idA, true)); update([['persona']]); assert.equal(section.text(), '')
     update([['maxWidth']]); assert.deepEqual(h.events, Array(4).fill('system-prompt/change'))
-    assert.equal(h.sections.size, 2); assert.equal(h.tools.length, 4); assert.deepEqual(h.native, [])
+    assert.equal(h.sections.size, 2); assert.equal(h.tools.length, 5); assert.deepEqual(h.native, [])
     const decision = await h.handlers.get('tools/pre-execute')({ name: 'game_input' }, async () => ({ kind: 'allow' }))
     assert.equal(decision.kind, 'ask')
   } finally { await h.close() }
@@ -106,7 +106,7 @@ await run('live prompt switches next request without re-registering tools or des
 })
 await run('missing prompt service does not disable the tools or input approval', async () => {
   const h = hostFixture(state([card()], idA, true), false)
-  try { assert.equal(h.sections.size, 0); assert.equal(h.tools.length, 4); h.handlers.get('loader/volatile-update')([['persona']]); assert.deepEqual(h.events, []); assert.equal((await h.handlers.get('tools/pre-execute')({ name: 'game_input' }, async () => ({ kind: 'allow' }))).kind, 'ask') }
+  try { assert.equal(h.sections.size, 0); assert.equal(h.tools.length, 5); h.handlers.get('loader/volatile-update')([['persona']]); assert.deepEqual(h.events, []); assert.equal((await h.handlers.get('tools/pre-execute')({ name: 'game_input' }, async () => ({ kind: 'allow' }))).kind, 'ask') }
   finally { await h.close() }
 })
 

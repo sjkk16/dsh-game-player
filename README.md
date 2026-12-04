@@ -12,7 +12,8 @@
 
 | 工具 | 作用 |
 | --- | --- |
-| `game_screen` | 按需获取屏幕或已绑定窗口的图像 |
+| `game_screen` | 按需获取屏幕、已绑定窗口或指定截图书签的图像 |
+| `game_bookmark` | 管理当前已绑定游戏的命名区域：列出、创建、修改、改名、删除，也可打开本机框选器 |
 | `game_window` | 列出窗口、显式绑定/解绑目标并查询状态；不自动抢夺窗口焦点 |
 | `game_input` | 执行鼠标和键盘动作；默认 `requireApproval: true`，真实输入必须经过宿主审批 |
 | `game_macro` | 保存和管理本地动作模板；不要在模板中保存凭据或私人信息 |
@@ -20,6 +21,24 @@
 自动画面变化通知已永久停用，原兼容工具 `game_watch` 已移除；请在等待后按需调用 `game_screen`。旧会话中残留的 `game_watch` 调用会被宿主报告为未知工具。
 
 **桌面显示**：键鼠面板、Live2D 模型库（ZIP 导入、删除、动作与显示设置）、控制自适应模式、聊天人格档案（默认关闭）。
+
+### 工作区新增功能（尚未发布）
+
+- **桌宠管理 → 动作**：按动作名或组名搜索，点动作名预览，点星标收藏。每个模型独立保存收藏。读取目录不会预加载所有动作；首次播放时才校验，失败原因显示在对应条目。预览最长 10 秒，停止或真实输入会中断；每次最多读取 512 项，超过上限报错，不静默截断。
+- **截图书签**：先在会话中明确绑定游戏窗口。说“打开截图书签框选器”可调用 `game_bookmark({action:"pick"})`；游戏窗口需在前台，在客户区内拖框并命名，Esc 取消。也可让 AI 直接用客户区像素创建书签。之后说“看一下小地图”，即可调用 `game_screen({bookmark:"小地图"})`。书签不能与手写区域或显示器目标混用；截取的是可见区域，不是后台窗口内容。
+- **桌宠与人格**：先在“人格”页保存至少一张卡；在“模型库”给桌宠绑定卡，再开启“启用聊天人格”和“跟随桌宠”。切换成功后从下一次模型请求生效；未绑定、绑定卡被删或关闭联动时使用手选人格，没有手选就不附加人格。不会改历史消息或键鼠审批。
+
+书签示例（本机持久保存名称、坐标、参考尺寸和版本号，不保存框选画面）：
+
+~~~json
+{"action":"create","name":"小地图","region":{"x":20,"y":12,"width":160,"height":160}}
+~~~
+
+用 `list` 取得版本后，`update`、`rename`、`delete` 均须提供该条目的 `expectedRevision`；改名使用 `newName`。同名创建不会覆盖。重启后须重新绑定同一游戏；窗口同宽高比缩放时书签随之缩放，宽高比变化须重新框选。窗口失焦、最小化、身份无法取得或未绑定时，书签截图失败，不回退到全屏。
+
+**升级本工作区**：本次改动需要宿主源码与同次构建的桌面运行时配套。工作区已构建；正常使用需系统安装 x64 .NET 10 Desktop Runtime 与 WebView2，再完全退出并重启 Harness（含托盘）。从源码重建请用锁定的 Cubism SDK 运行 `npm run build:live2d -- --sdk "SDK目录"`。旧版公开 Release 不包含这些改动；不要用旧发布包或 `install.ps1 -ForceRuntime` 覆盖本地构建。无需重新导入原模型或人格卡，联动默认关闭。
+
+**English**: In the model library, search a motion by name/group, click to preview, or star it. Bind a saved persona to a pet and enable **Follow pet** to override the manual selection only after a successful switch. For a bound game, use `game_bookmark` to pick or manage a named region and `game_screen({bookmark:"Map"})` to capture it. Bookmarks persist, window bindings do not. Neither feature grants input permission.
 
 ## 安全边界
 

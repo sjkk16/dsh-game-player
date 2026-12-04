@@ -20,7 +20,7 @@ export function validateMotion(json, parameters, parts = {}) {
       if(kind===1&&(a[i]<last||a[i]>a[i+2]||a[i+2]>end))bad('Invalid Bezier control times')
       last=end;i+=n;segments++;points+=kind===1?3:1
     }
-    for(const k of ['FadeInTime','FadeOutTime'])if(c[k]!==undefined&&(!finite(c[k])||c[k]<0||c[k]>10))bad('Invalid curve fade time')
+    for(const k of ['FadeInTime','FadeOutTime'])if(c[k]!==undefined&&(!finite(c[k])||(c[k]!==-1&&c[k]<0)||c[k]>10))bad('Invalid curve fade time')
   }
   if(j.Meta.CurveCount!==j.Curves.length||j.Meta.TotalSegmentCount!==segments||j.Meta.TotalPointCount!==points)bad('Motion curve counts do not match metadata')
   for(const k of ['FadeInTime','FadeOutTime'])if(j[k]!==undefined&&(!finite(j[k])||j[k]<0||j[k]>10))bad('Invalid motion fade time')
@@ -29,6 +29,7 @@ export function validateMotion(json, parameters, parts = {}) {
 }
 export function validateMotionAction(value) {
   const strings=['show','hide','beginAdjust','endAdjust','resetLayout','reloadModel','retryDisplay','preview','stopPreview','cancelLoad','importModelFile','importModelFolder','importProfile','clearProfile','importKeyboardImage','clearKeyboardImage','refreshMotions','stopMotion','refreshAdapter','addLibraryFile','addLibraryFolder','addLibraryZip']
+  if(value?.type==='favoriteMotion'&&Object.keys(value).length===5&&typeof value.favorite==='boolean'&&Number.isSafeInteger(value.revision)&&value.revision>=0){validateMotionAction({type:'playMotion',catalogGeneration:value.catalogGeneration,motionId:value.motionId});return {...value}}
   if(typeof value==='string'&&strings.includes(value))return value
   if(value&&typeof value==='object'&&!Array.isArray(value)&&['addLibraryModels','selectLibraryModel','removeLibraryModel','setDisplayView'].includes(value.type)){
     const fail=()=>{throw Object.assign(Error('Invalid model library action.'),{code:'invalid_action'})}
@@ -44,6 +45,6 @@ export function validateMotionAction(value) {
     if(Object.keys(value).some(k=>!['type','catalogGeneration','modelId','revision'].includes(k))||typeof value.catalogGeneration!=='string'||!/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/.test(value.catalogGeneration)||typeof value.modelId!=='string'||!/^model-[0-9]{1,2}$/.test(value.modelId)||!Number.isSafeInteger(value.revision)||value.revision<0)throw Object.assign(new Error('Invalid model selection request.'),{code:'invalid_action'})
     return {type:'selectModel',catalogGeneration:value.catalogGeneration,modelId:value.modelId,revision:value.revision}
   }
-  if(!value||typeof value!=='object'||Array.isArray(value)||Object.keys(value).some(k=>!['type','catalogGeneration','motionId'].includes(k))||value.type!=='playMotion'||typeof value.catalogGeneration!=='string'||!/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/.test(value.catalogGeneration)||typeof value.motionId!=='string'||!/^motion-[0-9]{1,2}$/.test(value.motionId))throw Object.assign(new Error('Unknown or invalid desktop motion action.'),{code:'invalid_action'})
+  if(!value||typeof value!=='object'||Array.isArray(value)||Object.keys(value).some(k=>!['type','catalogGeneration','motionId'].includes(k))||value.type!=='playMotion'||typeof value.catalogGeneration!=='string'||!/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/.test(value.catalogGeneration)||typeof value.motionId!=='string'||!/^motion-[0-9]{1,3}$/.test(value.motionId))throw Object.assign(new Error('Unknown or invalid desktop motion action.'),{code:'invalid_action'})
   return {type:'playMotion',catalogGeneration:value.catalogGeneration,motionId:value.motionId}
 }

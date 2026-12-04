@@ -96,7 +96,7 @@ export class OverlayManagement {
     this.models.snapshot();
     if(!summary&&native&&o.capabilities.watermark&&o.runtime.modelLoaded&&!this.busy&&!this.load){try{const gate=await o.command({kind:'get-watermark-gate',token:o.runtime.modelToken});this.watermarkNativeBlocked=gate.safe!==true}catch{this.watermarkNativeBlocked=true}}
     const value = {
-      ...this.store.snapshot(), enabled: o.enabled,
+      ...this.store.snapshot(), committedModelId:this.committedModelId??null, enabled: o.enabled,
       ...o.runtime, renderer: o.renderer ?? o.runtime.renderer,
       phase: this.busy ?? o.runtime.phase, loading: this.load !== null || o.runtime.loading === true || o.runtime.phase === 'starting',
       ...this.models.snapshot(), ...this.motions.snapshot(), ...this.library.snapshot(), previewing: this.manualPreview !== null, error: this.lastError ?? o.runtime.error ?? o.lastError ?? null,
@@ -306,6 +306,7 @@ export class OverlayManagement {
         this.lastError=null;o.lastError=null
       },
     }),{forcePrepare:true})
+    this.committedModelId=null;this.onPersonaSelection?.()
     // Restart only a display that was already running; never start the input bridge.
     // The library invokes this after its lock is released and file removal finishes.
     return async()=>{
@@ -393,6 +394,12 @@ export class OverlayManagement {
   async command(action, signal) {
     action=validateMotionAction(action)
     signal = this.signal(signal)
+    if(action?.type==='favoriteMotion'){
+      const catalog=this.motions.snapshot().motionCatalog,item=catalog?.items.find(x=>x.id===action.motionId),model=this.library?.active()??this.models.cache?.modelKey;
+      if(!model||!item?.key||catalog.generation!==action.catalogGeneration)throw preferenceError('stale_motion_catalog','Refresh the motion catalog first.');
+      const all={...this.store.value.motionFavorites},items=new Set(all[model]??[]);if(action.favorite)items.add(item.key);else items.delete(item.key);if(items.size)all[model]=[...items];else delete all[model];
+      return this.store.update({motionFavorites:all},action.revision);
+    }
     if (action === 'stopMotion') return this.motions.stop()
     if (action === 'hide' && this.motions.active) await this.motions.stop()
     if ((action==='show'||action==='beginAdjust')&&this.motions.active) {const o=this.overlay;this.requireEnabled();o.activity++;o.onActivity?.();o.activated=true;o.state=o.realState.session?o.realState:o.previewState;o.changed();await this.motions.stop()}
@@ -400,7 +407,7 @@ export class OverlayManagement {
     this.library??=new ModelLibrary(this)
     if(action==='addLibraryFile'||action==='addLibraryFolder'||action==='addLibraryZip')return this.library.beginAdd(action,signal)
     if(typeof action==='object'&&action.type==='addLibraryModels')return this.library.add(action,signal)
-    if(typeof action==='object'&&action.type==='selectLibraryModel')return this.library.select(action,signal)
+    if(typeof action==='object'&&action.type==='selectLibraryModel'){if(this.motions.active)await this.motions.stop();return this.library.select(action,signal)}
     if(typeof action==='object'&&action.type==='removeLibraryModel')return this.library.remove(action,signal)
     if(typeof action==='object'&&action.type==='setDisplayView'){this.requireEnabled();await this.updatePreferences({view:action.view},action.revision,signal);await this.overlay.setViewIntent?.(action.view);return}
     if (action === 'stopPreview') { this.manualPreview?.abort(abortError()); return }

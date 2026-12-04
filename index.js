@@ -3,7 +3,7 @@
  * of the screen, so it can watch and play a windowed game.
  *
  * The Host half owns separate lazy read-only capture/query and input helpers,
- * four model-facing tools, legacy watcher-notice cleanup, and an independent
+ * five model-facing tools, legacy watcher-notice cleanup, and an independent
  * release-only watchdog. Capture faults never unlock input.
  * Everything is registered as a Cordis effect, so unloading the plugin lifts
  * every timer; input cleanup is confirmed or explicitly reported unsafe.
@@ -20,15 +20,17 @@ import { normalizeAction } from './src/keys.js'
 import { inputTool, screenTool } from './src/tools.js'
 import { createLegacyCleanup, createImageDemand } from './src/watch.js'
 import { createWindowController } from './src/windows.js'
+import { BookmarkStore, bookmarkTool } from './src/bookmarks.js'
+import { desktopExecutable } from './src/desktop-runtime.js'
 import { MacroStore } from './src/macros.js'
 import { windowTool, macroTool } from './src/extra-tools.js'
 import { assertClient, clientActions } from './src/geometry.js'
-import { join, isAbsolute } from 'node:path'
+import { dirname, join, isAbsolute } from 'node:path'
 import { homedir } from 'node:os'
 import { OverlayController } from './src/overlay.js'
 import { styleFor, THEMES, ACCENTS, LAYOUTS, SKINS, VIEWS, STYLE_DEFAULTS } from './src/keyboard-style.js'
 import Schema from '@deepseek-ai/schemastery'
-import { OverlayManagement } from './src/overlay-management.js'
+import { OverlayManagement, desktopUtility } from './src/overlay-management.js'
 import { installOverlayRemote } from './src/overlay-remote.js'
 import { PERSONA_LIMITS, emptyPersona, validatePersona, readPersona, compilePersona } from './src/persona.js'
 
@@ -109,6 +111,8 @@ export const Config = Schema.object({
     .description('How long one helper request may take before it is abandoned.'),
   persona: Schema.object({
     enabled: Schema.boolean().default(false),
+    followPet: Schema.boolean(),
+    petLinks: Schema.union([Schema.dict(Schema.string())]),
     activeId: Schema.union([Schema.string(), Schema.const(null)]).default(null),
     profiles: Schema.array(Schema.object({
       id: Schema.string(),
@@ -270,6 +274,7 @@ export function apply(ctx, config, runtime = {}) {
   })
   const management = overlay.preferences ? new OverlayManagement(overlay,{timings}) : undefined
   if (management) {
+    management.onPersonaSelection=()=>notifyPersonaChange()
     installOverlayRemote(ctx, management)
     if(runtime.autoRestore!==false)ctx.effect(()=>{void management.restoreSelection();return()=>management.lifetime.abort()},'game-player.restore')
   }
@@ -359,11 +364,14 @@ export function apply(ctx, config, runtime = {}) {
     overlay.beginReal()
     return bridge.request({ ...request, actions, window: info, ownerId: owner }, combined)
   }
+  const bookmarks=new BookmarkStore(join(dirname(management?.store.path??DEFAULT_MACRO_STORAGE),'bookmarks'))
+  const pick=(info,signal)=>desktopUtility(desktopExecutable(),['--pick','bookmark','--bounds',[info.client.x,info.client.y,info.client.width,info.client.height].join(',')],signal)
   const registered = [
-    screenTool({ options, capture, attach, imageDemand, windows, timings }),
+    screenTool({ options, capture, attach, imageDemand, windows, timings, bookmarks }),
     inputTool({ options, send, normalize: normalizeAction, macros }),
     windowTool({windows}),
     macroTool({store:macros,windows,options}),
+    bookmarkTool({store:bookmarks,windows,pick}),
   ]
   for (const tool of registered) {
     const unregister = ctx.tools.register(tool)
@@ -454,7 +462,7 @@ export function apply(ctx, config, runtime = {}) {
       // After the game rules so the working instructions do not override the character.
       order: 90,
       interpolate: false,
-      text: () => compilePersona(options.persona),
+      text: () => compilePersona(options.persona,management?.committedModelId),
     })
     notifyPersonaChange = () => {
       if (typeof promptCtx.emit !== 'function') return
@@ -474,6 +482,7 @@ export function apply(ctx, config, runtime = {}) {
         '',
         '- First use game_window list and bind with an explicit windowId. Real input requires that target to remain focused; do not auto-focus. Client-relative coordinates use coordinateSpace: client. Lost focus cancels and releases input.',
         '- game_screen defaults to the bound client area; target selects window/primary/virtual and region selects an in-bounds physical-pixel crop. Visible desktop capture is not background/occlusion capture.',
+        '- game_bookmark stores named client regions for the bound game. Use pick for a local drag selection, list for revisions, and game_screen with bookmark to capture only that area.',
         '- game_macro templates are shared plaintext; never save secrets. Run one via game_input macro + exact revision.',
         '- A successful game_input call means Windows accepted the events, not that the game responded.',
         '- Work in a loop: capture, decide, act, then capture again. Never send several actions blind on the assumption that the last one worked.',

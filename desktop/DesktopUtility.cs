@@ -57,6 +57,7 @@ internal static class DesktopUtility {
             Console.WriteLine(JsonSerializer.Serialize(new { width = image.Width, height = image.Height, sha256 = Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant() })); return 0;
         }
         Forms.Application.EnableVisualStyles(); string mode = args["--pick"]; string? result = null;
+        if(mode=="bookmark") {Console.WriteLine(JsonSerializer.Serialize(BookmarkPicker.Pick(args["--bounds"])));return 0;}
         if (mode == "model-folder") {
             using var dialog = new Forms.FolderBrowserDialog { Description = "选择包含 Live2D 模型的文件夹", UseDescriptionForTitle = true };
             if (dialog.ShowDialog() == Forms.DialogResult.OK) result = dialog.SelectedPath;

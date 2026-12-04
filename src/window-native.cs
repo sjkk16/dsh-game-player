@@ -31,6 +31,17 @@ public static class GamePlayerWindow {
         var title=new StringBuilder(512);GamePlayerNative.GetWindowTextW(hwnd,title,512);
         return new GameWindowInfo {windowId=hwnd.ToInt64()+":"+pid+":"+start,processStart=start.ToString(),pid=(int)pid,title=title.ToString(),valid=true,focused=GamePlayerNative.GetForegroundWindow()==hwnd,minimized=IsIconic(hwnd),client=new ClientBounds{x=origin.X,y=origin.Y,width=rect.right-rect.left,height=rect.bottom-rect.top}};
     }
+    [DllImport("user32.dll", CharSet=CharSet.Unicode)] static extern int GetClassName(IntPtr hwnd,StringBuilder name,int capacity);
+    public static string GameKey(string id) {
+        var info=Get(id);if(GamePlayerNative.Recording)return new string('a',64);
+        var cls=new StringBuilder(256);var hwnd=new IntPtr(long.Parse(id.Split(':')[0]));
+        if(GetClassName(hwnd,cls,cls.Capacity)==0)throw new InvalidOperationException("Unknown window class.");
+        using(var p=Process.GetProcessById(info.pid))using(var hash=System.Security.Cryptography.SHA256.Create()) {
+            string path=p.MainModule.FileName;if(string.IsNullOrEmpty(path)||!System.IO.Path.IsPathRooted(path))throw new InvalidOperationException("Unknown game identity.");
+            string identity=System.IO.Path.GetFullPath(path).ToUpperInvariant()+"\0"+cls.ToString();
+            Get(id);return BitConverter.ToString(hash.ComputeHash(Encoding.UTF8.GetBytes(identity))).Replace("-","").ToLowerInvariant();
+        }
+    }
     public static GameWindowInfo Get(string id) {
         if(GamePlayerNative.Recording){var mock=RecordingWindow();if(id!=mock.windowId||!mock.valid)throw new InvalidOperationException("Window identity is invalid.");return mock;}
         long hwnd;var parts=(id??"").Split(':');if(parts.Length!=3||!long.TryParse(parts[0],out hwnd)||hwnd==0)throw new ArgumentException("Invalid windowId.");

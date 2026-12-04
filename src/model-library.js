@@ -172,7 +172,7 @@ export class ModelLibrary {
       const item=action.modelId==='builtin-default'?null:this.index.items.find(i=>i.id===action.modelId)
       if(!item&&action.modelId!=='builtin-default')throw error('invalid_model_selection','This model is no longer in the library.')
       this.checkEpoch(epoch);m.busy=null
-      await m.applyPreferences({modelPath:item?this.source(item):null,modelEntry:item?.entry??null,profilePath:null,view:'model',...preferences},action.revision,m.signal(signal),{showAfterCommit:true});m.lastError=null
+      await m.applyPreferences({modelPath:item?this.source(item):null,modelEntry:item?.entry??null,profilePath:null,view:'model',...preferences},action.revision,m.signal(signal),{showAfterCommit:true});m.committedModelId=action.modelId;m.onPersonaSelection?.();m.lastError=null
     }finally{this.selecting=false;try{await unlock?.()}finally{if(m.busy==='selectingLibrary')m.busy=null}}
   }
   async remove(action,signal) {

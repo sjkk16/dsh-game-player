@@ -188,11 +188,13 @@ test('game_watch is not registered; legacy notices are still cleaned with zero h
   await ctx.dispose(); await agent.ctx.dispose(); assert.equal(helperRequests, 0); assert.equal(closes, 1)
 })
 
-test('four public tool shapes and concurrency defaults match the pinned 0.2.2 contract without game_watch', async () => {
+test('legacy tool shapes stay unchanged except for optional screenshot bookmarks', async () => {
   const ctx = context()
   apply(ctx, { overlayEnabled: false }, { bridgeFactory: () => ({ running: false, async request() { throw Error('Contract checks never use input') }, async close() {} }) })
   const actual = ctx.registered.map(tool => ({ name: tool.name, parameters: canonical(tool.parameters), outputSchema: canonical(tool.output.schema), concurrencySafe: tool.isConcurrencySafe({}) }))
-  assert.deepEqual(actual, toolContract.filter(tool => tool.name !== 'game_watch'))
+  const named=actual.find(x=>x.name==='game_bookmark');assert.ok(named);assert.equal(named.concurrencySafe,false)
+  const screen=actual.find(x=>x.name==='game_screen');assert.deepEqual(screen.parameters.properties.bookmark,{type:'string'});delete screen.parameters.properties.bookmark
+  assert.deepEqual(actual.filter(x=>x!==named), toolContract.filter(tool => tool.name !== 'game_watch'))
   await ctx.dispose()
 })
 
@@ -201,7 +203,7 @@ test('safe defaults, mocked host registration/attachments/prompt and approval de
   const bridge={running:true,request:async req=>{calls.push(req);return {ok:true,width:20,height:10,screenWidth:40,screenHeight:20,screenX:-20,screenY:-5,scale:.5,diff:1,data:Buffer.from('synthetic image').toString('base64'),mediaType:'image/jpeg'}},close:async()=>calls.push({op:'close'}),disposeOwner:async owner=>{releases.push(owner);return true}}
   const config=resolveConfig({},()=>{});assert.equal(Object.hasOwn(config,'dryRun'),false);assert.equal(config.requireApproval,true)
   apply(ctx,{overlayEnabled:false}, {bridgeFactory:()=>bridge})
-  assert.equal(ctx.registered.length,4)
+  assert.equal(ctx.registered.length,5)
   const screen=ctx.registered.find(t=>t.name==='game_screen');assert.match(screen.description,/screenX \+ round/)
   const value=await screen.execute({},{});assert.equal(value.image.attachmentId,'a')
   const input=ctx.registered.find(t=>t.name==='game_input')

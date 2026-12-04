@@ -26,7 +26,7 @@ try {
             switch([string]$request.op){
                 'probe' { $reply=@{ok=$true;protocolVersion=1;readOnly=$true;recording=$Recording.IsPresent} }
                 'windows' { $reply=@{ok=$true;windows=@([GamePlayerWindow]::List())} }
-                'window' { $reply=@{ok=$true;window=[GamePlayerWindow]::Get([string]$request.windowId)} }
+                'window' { $info=[GamePlayerWindow]::Get([string]$request.windowId); if($request.bookmarkIdentity){$info=$info | Select-Object *,@{Name='gameKey';Expression={[GamePlayerWindow]::GameKey([string]$request.windowId)}}}; $reply=@{ok=$true;window=$info} }
                 'frame' { $reply=Capture-Frame $request }
                 'forget' { $script:PreviousFrames.Remove([string]$request.consumerId); $reply=@{ok=$true} }
                 'shutdown' { $reply=@{ok=$true} }

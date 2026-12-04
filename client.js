@@ -698,32 +698,26 @@ window.__ModuleLoader__.load({
       if(state.pending||value.loading)return 'local.importBusy'
       return null
     }
+    Object.assign(zh,{'motion.search':'搜索动作或动作组','motion.favorites':'只看收藏','motion.star':'收藏动作','motion.unstar':'取消收藏','motion.empty':'没有匹配的动作','persona.follow':'跟随桌宠','persona.link':'绑定人格卡','persona.manual':'手动选择','persona.pet':'桌宠绑定'})
+    Object.assign(en,{'motion.search':'Search motions or groups','motion.favorites':'Favorites only','motion.star':'Favorite motion','motion.unstar':'Remove favorite','motion.empty':'No matching motions','persona.follow':'Follow pet','persona.link':'Linked persona','persona.manual':'Manual selection','persona.pet':'Pet link'})
     function MotionControls({manager,state,value,t}) {
-      const catalog=value.motionCatalog,items=catalog?.items??[],generation=catalog?.generation
-      const [selected,setSelected]=React.useState(''),selectId=React.useId()
-      React.useEffect(()=>{setSelected(items.find(x=>x.enabled)?.id??items[0]?.id??'')},[generation])
-      const chosen=items.find(x=>x.id===selected)??items.find(x=>x.enabled)??items[0]
-      const ready=state.status==='ready',supported=ready&&value.capabilities?.management&&value.capabilities?.motions,enabled=supported&&value.enabled
-      const safe=value.capabilities?.motionPreview??value.capabilities?.preview
-      const busy=Boolean(state.pending)||value.loading||Boolean(value.motion)
-      const reason=!ready?'local.unavailable':!value.enabled?'local.disabled':!supported?'local.motionUnavailable':busy?'local.importBusy':null
-      const name=item=>{const key='local.motionName.'+item.name,label=t(key);return label===key?item.name:label}
-      const play=()=>void manager.command({type:'playMotion',catalogGeneration:generation,motionId:chosen.id})
+      const catalog=value.motionCatalog,items=catalog?.items??[],[query,setQuery]=React.useState(''),[only,setOnly]=React.useState(false)
+      const favorites=new Set(value.preferences?.motionFavorites?.[value.activeModelId??value.adapterCatalog?.modelKey]??[])
+      const busy=!!state.pending||value.loading||!!value.motion,ready=state.status==='ready'&&value.enabled&&value.capabilities?.motions,safe=value.capabilities?.motionPreview??value.capabilities?.preview
+      const label=i=>{const k='local.motionName.'+i.name,v=t(k);return k===v?i.name:v},q=query.trim().toLowerCase()
+      const rows=items.filter(i=>(!only||favorites.has(i.key))&&[i.name,i.group,label(i)].some(v=>v?.toLowerCase().includes(q)))
       return h('div',{className:'dgp-list','aria-label':t('local.motions')},[
-        h('h4',{key:'title',className:'dgp-groupTitle'},t('local.motions')),
-        h('p',{key:'hint',className:'dgp-hint'},t('local.motionHint')),
-        h('div',{key:'controls',className:'dgp-row dgp-localButtons'},[
-          h('button',{key:'read',type:'button',className:'dgp-button',disabled:!enabled||busy,title:reason?t(reason):undefined,onClick:()=>void manager.command('refreshMotions')},t('local.refreshMotions')),
-          h('label',{key:'label',className:'dgp-label',htmlFor:selectId},t('local.motionNone')),
-          h('select',{key:'select',id:selectId,className:'dgp-input',value:chosen?.id??'',disabled:!enabled||busy||!items.length,onChange:event=>setSelected(event.target.value)},items.length?items.map(item=>h('option',{key:item.id,value:item.id},name(item)+(item.enabled?'':' · '+t('local.motionInvalid')))):h('option',{value:''},t('local.motionNone'))),
-          h('button',{key:'play',type:'button',className:'dgp-button',disabled:!enabled||busy||!chosen?.enabled||!safe,title:reason?t(reason):!safe?t('local.unsafe'):chosen?.error,onClick:play},t('local.playMotion')),
-          value.motion?h('button',{key:'stop',type:'button',className:'dgp-button',disabled:!ready,onClick:()=>void manager.command('stopMotion')},t('local.stopMotion')):null,
-        ]),
-        value.motion?h('p',{key:'playing',className:'dgp-status','aria-live':'polite'},[t(value.motion.phase==='playing'?'local.motionPlaying':'local.motionLoading'),' · ',name(value.motion),' · ',Math.ceil((value.motion.durationMs??0)/1000),'s']):null,
-        reason&&!busy?h('p',{key:'reason',className:'dgp-status'},t(reason)):null,
-        !catalog?h('p',{key:'unread',className:'dgp-hint'},t('local.motionUnread')):!items.length?h('p',{key:'empty',className:'dgp-hint'},t('local.motionEmpty')):null,
-        chosen&&!chosen.enabled?h('p',{key:'invalid',className:'dgp-status'},t('local.motionInvalid')+chosen.error):null,
-      ])
+        h('div',{key:'toolbar',className:'dgp-localButtons'},[
+          h('button',{key:'read',type:'button',className:'dgp-button',disabled:!ready||busy,onClick:()=>void manager.command('refreshMotions')},t('local.refreshMotions')),
+          h('input',{key:'search',type:'search',className:'dgp-input',value:query,placeholder:t('motion.search'),'aria-label':t('motion.search'),onChange:e=>setQuery(e.target.value)}),
+          h('label',{key:'only'},[h('input',{key:'toggle',type:'checkbox',checked:only,onChange:e=>setOnly(e.target.checked)}),t('motion.favorites')]),
+          value.motion?h('button',{key:'stop',type:'button',className:'dgp-button',onClick:()=>void manager.command('stopMotion')},t('local.stopMotion')):null]),
+        value.motion?h('p',{key:'playing',role:'status'},t(value.motion.phase==='playing'?'local.motionPlaying':'local.motionLoading')+' · '+value.motion.name):null,
+        h('div',{key:'list',style:{maxHeight:'22rem',overflowY:'auto'}},rows.map(i=>{const star=favorites.has(i.key);return h('div',{key:i.id,className:'dgp-row'},[
+          h('button',{key:'play',type:'button',className:'dgp-button',disabled:!ready||busy||!safe||!i.enabled,title:i.error??t('local.playMotion'),onClick:()=>void manager.command({type:'playMotion',catalogGeneration:catalog.generation,motionId:i.id})},'▷ '+label(i)),
+          h('span',{key:'group',className:'dgp-hint'},i.error??(i.group!==i.name?i.group:'')),
+          h('button',{key:'star',type:'button',className:'dgp-button',disabled:busy||!i.key,title:t(star?'motion.unstar':'motion.star'),'aria-label':t(star?'motion.unstar':'motion.star')+' '+label(i),'aria-pressed':star,onClick:()=>void manager.command({type:'favoriteMotion',catalogGeneration:catalog.generation,motionId:i.id,favorite:!star,revision:value.revision})},star?'★':'☆')])})),
+        rows.length?null:h('p',{key:'empty',className:'dgp-hint'},t(!catalog?'local.motionUnread':items.length?'motion.empty':'local.motionEmpty'))])
     }
     Object.assign(zh, {
       'local.discovering':'读取模型包','local.selectingModel':'验证所选模型','local.readingAdapter':'读取模型参数',
@@ -894,7 +888,12 @@ window.__ModuleLoader__.load({
         value.watermarkBlocked?h('p',{key:'blocked',className:'dgp-hint'},t('local.watermarkBlocked')):null,
       ])
     }
-    function ModelLibraryControls({manager,state,value,t}) {
+    function PetBinding({config,id,t}){
+      const [error,setError]=React.useState(''),[saving,setSaving]=React.useState(false),controller=config.controller,state=config.state,p=readPersona(state.value?.persona)
+      const set=async target=>{setError('');setSaving(true);const previous=personaWrites.get(controller),before=p.petLinks?.[id];const commit=async()=>{const s=controller.getSnapshot();if(s.status!=='ready'||s.writable===false)throw Error(t('persona.readOnly'));const v=validatePersona(s.value?.persona??emptyPersona());if(v.petLinks?.[id]!==before||target&&!v.profiles.some(c=>c.id===target))throw Error(t('persona.conflict'));const links={...v.petLinks};if(target)links[id]=target;else delete links[id];if(!await controller.set('persona',validatePersona({...v,petLinks:links})))throw Error(t('persona.saveFailed'))};const task=previous?previous.catch(()=>{}).then(commit):commit();personaWrites.set(controller,task);try{await task}catch(e){setError(e.message)}finally{if(personaWrites.get(controller)===task)personaWrites.delete(controller);setSaving(false)}}
+      return h('label',{className:'dgp-text'},[t('persona.link'),h('select',{key:'select',className:'dgp-input',disabled:saving||state.writable===false||state.status!=='ready',value:p.petLinks?.[id]??'',onChange:e=>void set(e.target.value)},[h('option',{key:'none',value:''},t('persona.manual')),...p.profiles.map(c=>h('option',{key:c.id,value:c.id},c.name))]),error?h('span',{key:'error',role:'alert'},error):null])
+    }
+    function ModelLibraryControls({manager,state,value,t,config}) {
       const library=value.modelLibrary??{revision:0,items:[]},ready=state.status==='ready',busy=!!state.pending||value.loading||!!value.motion
       const addUnavailable=!ready?'local.unavailable':!value.capabilities?.library?'local.libraryUnavailable':value.capabilities?.picker===false?'local.pickerUnavailable':value.capabilities?.zipImport!==true?'local.pluginReloadRequired':busy?'local.importBusy':value.libraryError?'local.libraryConflict':null
       const canAdd=!addUnavailable
@@ -921,6 +920,7 @@ window.__ModuleLoader__.load({
               active?h('span',{key:'badge',className:'dgp-libraryBadge'},t('local.libraryCurrent')):null,
             ]),
             h('div',{key:'actions',className:'dgp-localButtons'},[
+              config?h(PetBinding,{key:'persona',id:item.id,config,t}):null,
               h('button',{key:'library-select-'+item.id,type:'button',className:'dgp-button',disabled:!ready||!value.enabled||!value.capabilities?.library||busy||!item.available||!!value.libraryError||showing,'aria-pressed':active,title:!value.enabled?t('local.disabled'):!item.available?t('local.libraryMissing'):undefined,onClick:()=>select(item)},t(showing?'local.libraryDisplaying':'local.libraryChoose')),
               !item.builtin?h('button',{key:'library-remove-'+item.id,type:'button',className:'dgp-button',disabled:!ready||busy||!!value.libraryError,onClick:()=>remove(item)},t('local.libraryRemove')):null,
             ]),
@@ -948,7 +948,7 @@ window.__ModuleLoader__.load({
       ])
     }
 
-    function OverlayControls({manager,t,section='all',onManageModels}) {
+    function OverlayControls({manager,t,section='all',onManageModels,config}) {
       const state=React.useSyncExternalStore(manager.subscribe,manager.getSnapshot,manager.getSnapshot)
       const value=state.value??{},prefs=value.preferences??{},ready=state.status==='ready',supported=ready&&value.capabilities?.management
       const enabled=supported&&value.enabled,processing=Boolean(state.pending)||value.loading
@@ -1020,7 +1020,7 @@ window.__ModuleLoader__.load({
         card('control-display','page.behavior',[h(ControlDisplaySettings,{key:'controlDisplay',manager,state,value,t})]),
       ])
       const models=h('div',{key:'models',className:'dgp-sectionStack'},[
-        h('section',{key:'library-card',className:'dgp-list','aria-label':t('local.library')},[h(ModelLibraryControls,{key:'library',manager,state,value,t})]),
+        h('section',{key:'library-card',className:'dgp-list','aria-label':t('local.library')},[h(ModelLibraryControls,{key:'library',manager,state,value,t,config})]),
         h('details',{key:'advanced',className:'dgp-libraryAdvanced'},[
           h('summary',{key:'summary'},t('page.modelAdvanced')),
           h(ModelAdapterControls,{key:'adapter',manager,state,value,t}),
@@ -1158,7 +1158,9 @@ window.__ModuleLoader__.load({
       })
       if (value.activeId !== null && !profiles.some(profile => profile.id === value.activeId)) throw personaError('invalidState')
       // Enabled-without-selection is allowed; creation and activation are separate.
-      return { enabled: value.enabled, activeId: value.activeId, profiles }
+      const extra={};if(value.followPet!==undefined){if(typeof value.followPet!=='boolean')throw personaError('invalidState');extra.followPet=value.followPet}
+  if(value.petLinks!==undefined){if(!value.petLinks||typeof value.petLinks!=='object'||Array.isArray(value.petLinks)||Object.keys(value.petLinks).length>128)throw personaError('invalidState');extra.petLinks={};for(const [key,id] of Object.entries(value.petLinks)){if(!/^(?:builtin-default|[0-9a-f]{64})$/.test(key)||typeof id!=='string'||!uuid.test(id))throw personaError('invalidState');if(profiles.some(p=>p.id===id))extra.petLinks[key]=id}}
+  return { enabled: value.enabled, activeId: value.activeId, profiles, ...extra }
     }
     function readPersona(value) {
       try { return value === undefined ? emptyPersona() : validatePersona(value) }
@@ -1166,7 +1168,7 @@ window.__ModuleLoader__.load({
     }
 
     /** Draft selection is deliberately separate from the saved active persona. */
-    function PersonaControls({ controller, state, t }) {
+    function PersonaControls({ controller, state, t, modelId }) {
       const persona = readPersona(state.value?.persona)
       const ready = state.status === 'ready', writable = state.writable !== false
       const [editor, setEditor] = React.useState(null), [baseline, setBaseline] = React.useState(null)
@@ -1176,7 +1178,7 @@ window.__ModuleLoader__.load({
       const dirty = editor !== null && (baseline === null || profileKey(editor) !== baseline)
       const blocked = !ready || busy || dialog !== null
       const load = profile => { setEditor(profile ? { ...profile } : null); setBaseline(profile ? profileKey(profile) : null); setError(''); setNotice('') }
-      const active = persona.profiles.find(profile => profile.id === persona.activeId)
+      const linked=persona.followPet&&persona.petLinks?.[modelId],active=persona.profiles.find(profile=>profile.id===(linked||persona.activeId))
       // Saving a card does not activate it. An explicit toggle may choose a saved
       // target without requiring a prior click on "Use this persona".
       const toggleProfile = value => value.profiles.find(profile => profile.id === value.activeId)
@@ -1231,7 +1233,7 @@ window.__ModuleLoader__.load({
         return persist(value => {
           const previous = value.profiles.find(profile => profile.id === target)
           if (previous && baseline !== null && profileKey(previous) !== baseline) throw personaError('conflict')
-          return { enabled: value.activeId === target ? false : value.enabled, activeId: value.activeId === target ? null : value.activeId, profiles: value.profiles.filter(profile => profile.id !== target) }
+          return { ...value, enabled: value.activeId === target ? false : value.enabled, activeId: value.activeId === target ? null : value.activeId, profiles: value.profiles.filter(profile => profile.id !== target) }
         }, () => load(null))
       }
       const execute = action => {
@@ -1266,7 +1268,7 @@ window.__ModuleLoader__.load({
             const expected = validatePersona({ enabled: false, activeId: null, profiles: [editor] }).profiles[0]
             const saved = value.profiles.find(profile => profile.id === action.id)
             if (!saved || profileKey(saved) !== profileKey(expected)) throw personaError('conflict')
-            return { enabled: value.activeId === action.id ? false : value.enabled, activeId: value.activeId === action.id ? null : value.activeId, profiles: value.profiles.filter(profile => profile.id !== action.id) }
+            return { ...value, enabled: value.activeId === action.id ? false : value.enabled, activeId: value.activeId === action.id ? null : value.activeId, profiles: value.profiles.filter(profile => profile.id !== action.id) }
           }, () => load(null))
         } else await execute(action)
       }
@@ -1287,15 +1289,16 @@ window.__ModuleLoader__.load({
       const button = (action, label, onClick, disabled = false) => h('button', { key: action, type: 'button', className: 'dgp-button', 'data-persona-action': action, disabled, onClick }, t('persona.' + label))
       return h('div', { className: 'dgp-persona', 'data-persona-editor': true }, [
         h('div', { key: 'activation', className: 'dgp-personaActivation' }, [
-          h('div', { className: 'dgp-text', key: 'info' }, [h('h3', { id: id + '-enabled', className: 'dgp-label', key: 'label' }, t('persona.enabled')), h('p', { className: 'dgp-hint', key: 'current' }, persona.enabled ? (active ? t('persona.current') + ' · ' + active.name : t('persona.onWithoutSelection')) : t('persona.off') + (activationTarget ? ' · ' + t('persona.enableTarget') + ' ' + activationTarget.name : '')), h('p', { id: id + '-activationHint', className: 'dgp-hint', key: 'hint' }, t(activationTarget ? 'persona.savedOnly' : 'persona.chooseFirst'))]),
+          h('div', { className: 'dgp-text', key: 'info' }, [h('h3', { id: id + '-enabled', className: 'dgp-label', key: 'label' }, t('persona.enabled')), h('p', { className: 'dgp-hint', key: 'current' }, persona.enabled ? (active ? t('persona.current') + ' · ' + active.name + ' (' + t(linked?'persona.pet':'persona.manual') + ')' : t('persona.onWithoutSelection')) : t('persona.off') + (activationTarget ? ' · ' + t('persona.enableTarget') + ' ' + activationTarget.name : '')), h('p', { id: id + '-activationHint', className: 'dgp-hint', key: 'hint' }, t(activationTarget ? 'persona.savedOnly' : 'persona.chooseFirst'))]),
           h('button', { key: 'toggle', type: 'button', role: 'switch', className: 'dgp-switch' + (persona.enabled ? ' dgp-on' : ''), 'aria-checked': persona.enabled, 'aria-labelledby': id + '-enabled', 'aria-describedby': id + '-activationHint', 'data-persona-action': 'toggle', disabled: blocked || !writable, onClick: toggle }, h('span', { className: 'dgp-knob' })),
         ]),
+        h('label',{key:'follow',className:'dgp-row'},[t('persona.follow'),h('input',{key:'check',type:'checkbox',checked:persona.followPet===true,disabled:blocked||!writable,onChange:event=>{const checked=event.target.checked;void persist(v=>({...v,followPet:checked}))}})]),
         h('div', { key: 'layout', className: 'dgp-personaLayout' }, [
           h('section', { key: 'list', className: 'dgp-personaList', 'aria-labelledby': id + '-list' }, [
             h('div', { key: 'heading', className: 'dgp-personaListHeading' }, [h('h3', { key: 'label', id: id + '-list', className: 'dgp-groupTitle' }, t('persona.profiles')), button('new', 'new', () => request({ type: 'new' }), blocked || !writable)]),
             persona.profiles.length ? h('div', { key: 'items', className: 'dgp-personaItems' }, persona.profiles.map(profile => h('button', {
               key: profile.id, type: 'button', className: 'dgp-personaItem' + (editor?.id === profile.id ? ' dgp-personaSelected' : ''), 'data-persona-action': 'select', 'data-persona-id': profile.id, 'aria-pressed': editor?.id === profile.id, disabled: blocked, onClick: () => request({ type: 'select', id: profile.id }),
-            }, [h('span', { key: 'name' }, profile.name), profile.id === persona.activeId ? h('small', { key: 'current', className: 'dgp-libraryBadge' }, t(persona.enabled ? 'persona.activeBadge' : 'persona.selectedBadge')) : null]))) : h('p', { key: 'empty', className: 'dgp-hint' }, t('persona.empty')),
+            }, [h('span', { key: 'name' }, profile.name), profile.id === (linked||persona.activeId) ? h('small', { key: 'current', className: 'dgp-libraryBadge' }, t(persona.enabled ? 'persona.activeBadge' : 'persona.selectedBadge')) : null]))) : h('p', { key: 'empty', className: 'dgp-hint' }, t('persona.empty')),
           ]),
           h('section', { key: 'card', className: 'dgp-personaCard', 'aria-label': t('persona.card') }, editor ? [
             h('label', { key: 'nameLabel', htmlFor: id + '-name', className: 'dgp-label' }, t('persona.name')),
@@ -1547,9 +1550,9 @@ window.__ModuleLoader__.load({
         if(next>=0){event.preventDefault();event.stopPropagation();setFocusTab(SETTINGS_TABS[next]);tabs.current[SETTINGS_TABS[next]]?.focus()}
         else if(event.key==='Enter'||event.key===' '){event.preventDefault();event.stopPropagation();activate(key)}
       }
-      const overlay=section=>props.overlay?h(OverlayControls,{key:'desktop-'+section,section,manager:props.overlay,t,onManageModels:manageModels}):null
+      const overlay=section=>props.overlay?h(OverlayControls,{key:'desktop-'+section,section,manager:props.overlay,t,config:{controller,state},onManageModels:manageModels}):null
       const advanced=(key,title,body)=>h('details',{key,className:'dgp-advanced'},[h('summary',{key:'title'},t(title)),body])
-      const content={common:[overlay('common'),groups.panel],models:[overlay('models')],personality:[h(PersonaControls,{key:'persona',controller,state,t})],appearance:[groups.keyboard,overlay('appearance')],safety:[groups.safety,advanced('capture','page.captureAdvanced',groups.capture),advanced('input','page.inputAdvanced',groups.input),props.overlay?h(DiagnosticsControls,{key:'diagnostics',manager:props.overlay,t,active:activeTab==='safety'}):null]}
+      const content={common:[overlay('common'),groups.panel],models:[overlay('models')],personality:[h(PersonaControls,{key:'persona',controller,state,t,modelId:desktop?.value?.committedModelId})],appearance:[groups.keyboard,overlay('appearance')],safety:[groups.safety,advanced('capture','page.captureAdvanced',groups.capture),advanced('input','page.inputAdvanced',groups.input),props.overlay?h(DiagnosticsControls,{key:'diagnostics',manager:props.overlay,t,active:activeTab==='safety'}):null]}
       const dangerous=ready&&values.requireApproval===false
       const status=!ready?t(state.status==='unavailable'?'unavailable':'loading'):!writable?t('readOnly'):failure?.message??''
       return h('div',{className:'dgp-page'},[

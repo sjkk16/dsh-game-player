@@ -12,7 +12,7 @@ internal sealed partial class PetWindow {
         if(kind=="play-motion") {
             if(data["token"]?.GetValue<string>()!=package?.Token)throw new InvalidOperationException("Motion model generation changed");
             string? motion=data["motionId"]?.GetValue<string>(),ticket=data["ticket"]?.GetValue<string>();
-            if(motion==null||!Regex.IsMatch(motion,"^motion-[0-9]{1,2}$")||!Guid.TryParse(ticket,out _))throw new InvalidDataException("Invalid motion request");
+            if(motion==null||!Regex.IsMatch(motion,"^motion-[0-9]{1,3}$")||!Guid.TryParse(ticket,out _))throw new InvalidDataException("Invalid motion request");
         }
         Post(data);
     }

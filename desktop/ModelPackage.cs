@@ -26,6 +26,22 @@ public sealed class ModelPackage {
     readonly Dictionary<string,string> imported=new(StringComparer.OrdinalIgnoreCase);
     readonly HashSet<string> proofPaths=new(StringComparer.OrdinalIgnoreCase);
     long total,pixels;
+    readonly Dictionary<string,(string Name,long Size,long Time)> lazyMotions=new(StringComparer.Ordinal);
+    void DeclareMotion(ModelSource source,string name,string url) {
+        if(!source.Exists(name))throw new FileNotFoundException("Motion file missing.");
+        string file=source.IsZip?source.SourcePath:SafePath(source.Root,name);var stat=new FileInfo(file);
+        lazyMotions[url]=(name,stat.Length,stat.LastWriteTimeUtc.Ticks);
+    }
+    public Asset? Resource(string url) {
+        if(Assets.TryGetValue(url,out var asset))return asset;
+        if(!lazyMotions.TryGetValue(url,out var refInfo))return null;
+        using var source=ModelSource.Open(SourcePath);
+        var stat=new FileInfo(source.IsZip?source.SourcePath:SafePath(source.Root,refInfo.Name));
+        if(stat.Length!=refInfo.Size||stat.LastWriteTimeUtc.Ticks!=refInfo.Time)throw new InvalidDataException("Motion source changed; reload model.");
+        var data=source.Read(refInfo.Name,1024*1024);
+        if(total+data.Length>MaxTotalBytes)throw new InvalidDataException("Motion exceeds resource budget.");
+        return new Asset(data,"application/json");
+    }
     public static string SafePath(string root,string relative) {
         if(string.IsNullOrWhiteSpace(relative)||Path.IsPathRooted(relative)||relative.IndexOfAny(new[]{':','%','?','#','\0'})>=0)throw new InvalidDataException("Invalid local resource path.");
         string full=Path.GetFullPath(Path.Combine(root,relative.Replace('/',Path.DirectorySeparatorChar)));
@@ -106,7 +122,22 @@ public sealed class ModelPackage {
                 hands.Add(h);
             }
         }
-        var motions=new JsonArray();if(refs["Motions"] is JsonObject motionGroups){int i=0;foreach(var group in motionGroups){if(group.Value is not JsonArray entries)continue;foreach(var item in entries){if(i>=64)break;string? file=item?["File"]?.GetValue<string>();string name=file==null?"Unnamed":Path.GetFileName(file).Replace(".motion3.json","",StringComparison.OrdinalIgnoreCase);var record=new JsonObject{["id"]="motion-"+i++,["name"]=name.Substring(0,Math.Min(48,name.Length))};try{if(file==null||!file.EndsWith(".motion3.json",StringComparison.OrdinalIgnoreCase))throw new InvalidDataException("Expected .motion3.json");record["url"]=p.Add(source,source.Resolve(dir,file),".json");foreach(string fade in new[]{"FadeInTime","FadeOutTime"})if(item?[fade]!=null){double value=item[fade]!.GetValue<double>();if(!double.IsFinite(value)||value<0||value>10)throw new InvalidDataException("Invalid motion fade.");record[fade]=value;}}catch(Exception e) when(e is IOException||e is InvalidDataException||e is UnauthorizedAccessException||e is InvalidOperationException||e is JsonException||e is ArgumentException){record.Remove("url");record["error"]="Invalid or unavailable local motion resource";}motions.Add(record);}if(i>=64)break;}}
+        var motions=new JsonArray();if(refs["Motions"] is JsonObject motionGroups){
+            var repeats=new Dictionary<string,int>();
+            foreach(var group in motionGroups){if(group.Value is not JsonArray entries)continue;foreach(var item in entries){
+                int i=motions.Count;if(i>=512)throw new InvalidDataException("Motion directory exceeds 512 entries.");
+                string? file=(item as JsonObject)?["File"] is JsonValue v&&v.TryGetValue<string>(out var path)?path:null;
+                string name=file==null?"Unnamed":Path.GetFileName(file).Replace(".motion3.json","",StringComparison.OrdinalIgnoreCase);
+                string identity=group.Key+"\0"+file;int ordinal=repeats.GetValueOrDefault(identity);repeats[identity]=ordinal+1;
+                string key=Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(identity+"\0"+ordinal))).ToLowerInvariant();
+                var record=new JsonObject{["id"]="motion-"+i,["key"]=key,["group"]=group.Key[..Math.Min(128,group.Key.Length)],["name"]=name[..Math.Min(128,name.Length)]};
+                try{if(file==null||!file.EndsWith(".motion3.json",StringComparison.OrdinalIgnoreCase))throw new InvalidDataException("Expected .motion3.json");
+                    string url="/model/"+p.Token+"/motion-"+i+".json";p.DeclareMotion(source,source.Resolve(dir,file),url);record["url"]=url;
+                    foreach(string fade in new[]{"FadeInTime","FadeOutTime"})if(item?[fade]!=null){double value=item[fade]!.GetValue<double>();if(!double.IsFinite(value)||value<0||value>10)throw new InvalidDataException("Invalid motion fade.");record[fade]=value;}
+                }catch(Exception e) when(e is IOException||e is InvalidDataException||e is UnauthorizedAccessException||e is InvalidOperationException||e is ArgumentException||e is FormatException){record.Remove("url");record["error"]=e is FileNotFoundException?"Motion file missing.":"Invalid or unavailable motion reference.";}
+                motions.Add(record);
+            }}
+        }
         string? Optional(string key){if(refs[key] is not JsonValue v||!v.TryGetValue<string>(out var file))return null;try{return p.Add(source,source.Resolve(dir,file),".json");}catch(Exception e) when(e is IOException||e is InvalidDataException||e is UnauthorizedAccessException||e is JsonException||e is ArgumentException){warnings.Add(key+" unavailable.");return null;}}
         var labels=new JsonObject();if(refs["DisplayInfo"] is JsonValue info&&info.TryGetValue<string>(out var infoFile)){try{var cdi=source.Json(source.Resolve(dir,infoFile));p.Proof(source,source.Resolve(dir,infoFile));if(cdi["Parameters"] is JsonArray ps)foreach(var item in ps.Take(512)){string? id=item?["Id"]?.GetValue<string>(),name=item?["Name"]?.GetValue<string>();if(id!=null&&name!=null&&id.Length<=128)labels[id]=name.Substring(0,Math.Min(64,name.Length));}}catch(Exception e) when(e is IOException||e is InvalidDataException||e is InvalidOperationException||e is JsonException||e is ArgumentException){warnings.Add("DisplayInfo unavailable; showing Core IDs.");}}
         var decoration=config?["decoration"] as JsonObject;

@@ -70,7 +70,7 @@ function describeAction(action) {
  * }} deps
  * @returns {Record<string, any>} a ToolDefinition.
  */
-export function screenTool({ options, capture, attach, imageDemand, windows, timings }) {
+export function screenTool({ options, capture, attach, imageDemand, windows, timings, bookmarks }) {
   return {
     name: 'game_screen',
     description:
@@ -83,6 +83,7 @@ export function screenTool({ options, capture, attach, imageDemand, windows, tim
       properties: {
         target: targetSchema,
         region: regionSchema,
+        bookmark: { type:'string', description:'Named region of the bound game; mutually exclusive with region and monitor targets.' },
         monitor: { type: 'string', enum: ['primary', 'virtual'] },
         maxWidth: { type: 'integer', description: '320 to 2560; default from settings.' },
         quality: { type: 'integer', description: 'JPEG quality 20 to 95; default from settings.' },
@@ -163,13 +164,18 @@ export function screenTool({ options, capture, attach, imageDemand, windows, tim
       if (!Number.isInteger(quality) || quality < 20 || quality > 95) {
         throw new Error('quality must be an integer between 20 and 95.')
       }
-      const target = selectCapture(args, options, windows?.bound(exec.agent) ?? false)
+      const named=args.bookmark!==undefined
+      if(named && (typeof args.bookmark!=='string'||!args.bookmark.trim()||args.region!==undefined||args.monitor!==undefined||(args.target!==undefined&&args.target!=='window')))throw Error('Bookmark requires a bound window without a region or monitor target.')
+      const target = selectCapture(named?{...args,target:'window'}:args, options, windows?.bound(exec.agent) ?? false)
       const agentId = String(exec.agent?.id ?? 'anonymous')
       const demand = imageDemand?.current(agentId)
       try {
       const signal=target.target==='window'?AbortSignal.any([exec.signal,windows.lease(exec.agent)].filter(Boolean)):exec.signal
-      const windowId = target.target === 'window' ? assertClient(await windows.current(exec.agent, signal)).windowId : undefined
+      const info = target.target === 'window' ? assertClient(await windows.current(exec.agent, signal,named)) : undefined
+      const windowId=info?.windowId
+      if(named){target.region=await bookmarks.resolve(info.gameKey,args.bookmark,info.client);target.bookmarkClient={width:info.client.width,height:info.client.height};signal.throwIfAborted()}
       const frame = await capture({ maxWidth, quality, ...target, windowId, consumerId: `screen:${agentId}`, skipUnchanged:true, forceImage:args.force===true||Boolean(demand) }, signal)
+      signal?.throwIfAborted()
       for (const field of ['width','height','screenWidth','screenHeight','screenX','screenY']) {
         if (!Number.isSafeInteger(frame[field]) || (!field.endsWith('X') && !field.endsWith('Y') && frame[field] <= 0)) throw new Error(`Invalid capture geometry: ${field}.`)
       }

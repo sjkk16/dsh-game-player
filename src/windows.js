@@ -25,10 +25,10 @@ export function createWindowController({ ctx, bridge, ownerId, visitAgent = () =
 
   const bound = (agent) => states.get(String(agent?.id))?.binding !== undefined
 
-  const current = async (agent, signal) => {
+  const current = async (agent, signal, bookmarkIdentity = false) => {
     const s = own(agent), binding = s.binding, generation = s.generation
     if (!binding) throw new Error('Bind a target window with game_window before real input/window capture.')
-    const value = await bridge.request({ op: 'window', windowId: binding.windowId }, signal)
+    const value = await bridge.request({ op: 'window', windowId: binding.windowId, ...(bookmarkIdentity ? {bookmarkIdentity:true} : {}) }, signal)
     if (s.generation !== generation || s.binding !== binding) throw new Error('Window binding changed during request.')
     return value.window
   }

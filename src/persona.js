@@ -21,7 +21,9 @@ export function validatePersona(value) {
   if (value.activeId !== null && !profiles.some(profile => profile.id === value.activeId)) throw invalid('active profile is missing')
   // The switch may be on before any card exists or is selected. Such a state
   // is valid but contributes no prompt until the user explicitly chooses a card.
-  return { enabled: value.enabled, activeId: value.activeId, profiles }
+  const extra={};if(value.followPet!==undefined){if(typeof value.followPet!=='boolean')throw invalid('invalid pet link');extra.followPet=value.followPet}
+  if(value.petLinks!==undefined){if(!value.petLinks||typeof value.petLinks!=='object'||Array.isArray(value.petLinks)||Object.keys(value.petLinks).length>128)throw invalid('invalid pet link');extra.petLinks={};for(const [key,id] of Object.entries(value.petLinks)){if(!/^(?:builtin-default|[0-9a-f]{64})$/.test(key)||typeof id!=='string'||!PERSONA_UUID.test(id))throw invalid('invalid pet link');if(profiles.some(p=>p.id===id))extra.petLinks[key]=id}}
+  return { enabled: value.enabled, activeId: value.activeId, profiles, ...extra }
 }
 
 /** Invalid legacy/runtime values contribute no personality, without affecting tools. */
@@ -30,10 +32,10 @@ export function readPersona(value) {
   catch { return emptyPersona() }
 }
 
-export function compilePersona(value) {
+export function compilePersona(value, modelId) {
   const persona = readPersona(value)
   if (!persona.enabled) return ''
-  const profile = persona.profiles.find(item => item.id === persona.activeId)
+  const profile = persona.profiles.find(item => item.id === ((persona.followPet && persona.petLinks?.[modelId]) || persona.activeId))
   if (!profile) return ''
   // Placed last in the system prompt so the character is not overridden by the
   // working instructions before it, and kept active while tools are running.

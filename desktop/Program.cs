@@ -154,8 +154,10 @@ internal sealed partial class PetWindow : Window {
         var uri = new Uri(e.Request.Uri); ModelPackage.Asset? asset = null;
         if (uri.Scheme == "https" && uri.Host == "overlay.invalid" && uri.Port == 443 && uri.Query.Length == 0 && e.Request.Method == "GET") {
             appAssets.TryGetValue(uri.AbsolutePath, out asset);
-            if (asset == null) package?.Assets.TryGetValue(uri.AbsolutePath, out asset);
-            if (asset == null) pendingPackage?.Assets.TryGetValue(uri.AbsolutePath, out asset);
+            try {asset ??= package?.Resource(uri.AbsolutePath) ?? pendingPackage?.Resource(uri.AbsolutePath);}
+            catch(Exception ex) when(ex is IOException or InvalidDataException or UnauthorizedAccessException or ArgumentException){
+                e.Response=env.CreateWebResourceResponse(Stream.Null,422,"Motion file missing, changed or over budget","Content-Type: text/plain");return;
+            }
         }
         e.Response = asset == null ? env.CreateWebResourceResponse(Stream.Null, 403, "Blocked", "Content-Type: text/plain") :
             env.CreateWebResourceResponse(new MemoryStream(asset.Data, false), 200, "OK", "Content-Type: " + asset.Mime + "\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nContent-Security-Policy: default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; connect-src 'self'; img-src 'self' blob:; object-src 'none'");

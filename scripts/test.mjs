@@ -12,6 +12,7 @@ try {
   await import('./package-regression.mjs')
   await import('./settings-regression.mjs')
   await import('./persona-regression.mjs')
+  await import('./pet-bookmark-regression.mjs')
   await import('./feature-regression.mjs')
   await import('./watermark-regression.mjs')
   await import('./model-library-regression.mjs')
